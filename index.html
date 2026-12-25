@@ -1,0 +1,141 @@
+<!DOCTYPE html>
+<html>
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,user-scalable=no">
+<title>Chase</title>
+<style>
+html,body{margin:0;background:#111;touch-action:none;user-select:none;-webkit-user-select:none;overflow:hidden}
+canvas{display:block;margin:auto;width:min(100vw,160vh);height:auto;background:#234}
+button{position:fixed;width:60px;height:60px;border-radius:12px;border:0;background:#fff4;color:#fff;font-size:22px;touch-action:none}
+</style>
+</head>
+<body>
+<canvas id="c" width="640" height="400"></canvas>
+<button data-k="up" style="left:76px;bottom:140px">▲</button>
+<button data-k="left" style="left:12px;bottom:76px">◀</button>
+<button data-k="right" style="left:140px;bottom:76px">▶</button>
+<button data-k="down" style="left:76px;bottom:12px">▼</button>
+<button data-k="run" style="right:24px;bottom:60px;width:80px;height:80px;border-radius:50%">RUN</button>
+<script>
+const c = document.getElementById('c'), g = c.getContext('2d');
+const WALK = 140, RUN = 260;
+// pixels per second, per second: higher = snappier
+const ACCEL = 1200, GLIDE = 500, BRAKE = 2200;
+
+function steer(v, target, dt) {
+  const rate = target === 0 ? GLIDE : v * target < 0 ? BRAKE : ACCEL;
+  const step = rate * dt;
+  return v < target ? Math.min(v + step, target) : Math.max(v - step, target);
+}
+const img = {};
+for (const n of ['player','enemy','attack','background']) {
+  img[n] = new Image();
+  img[n].src = n + '.png';
+}
+const keys = {}, touch = {};
+const map = {arrowup:'up',w:'up',arrowdown:'down',s:'down',arrowleft:'left',a:'left',arrowright:'right',d:'right',x:'run'};
+function key(e, on) {
+  const k = map[e.key.toLowerCase()];
+  if (k) { keys[k] = on; e.preventDefault(); }
+  if (on && over) reset();
+}
+addEventListener('keydown', e => key(e, true));
+addEventListener('keyup', e => key(e, false));
+addEventListener('blur', () => { for (const k in keys) keys[k] = false; });
+for (const b of document.querySelectorAll('button')) {
+  b.onpointerdown = () => { touch[b.dataset.k] = true; if (over) reset(); };
+  b.onpointerup = b.onpointercancel = b.onpointerleave = () => touch[b.dataset.k] = false;
+}
+c.onpointerdown = () => { if (over) reset(); };
+addEventListener('contextmenu', e => e.preventDefault());
+
+let player, enemy, shots, timer, score, over, padHeld = false;
+function reset() {
+  player = {x:480, y:200, r:18, vx:0, vy:0};
+  enemy = {x:60, y:200, r:24};
+  shots = []; timer = 1.5; score = 0; over = false;
+}
+
+function input() {
+  const i = {};
+  for (const k of ['up','down','left','right','run']) i[k] = keys[k] || touch[k];
+  let pressed = false;
+  for (const p of (navigator.getGamepads ? navigator.getGamepads() : [])) {
+    if (!p) continue;
+    const b = n => p.buttons[n] && p.buttons[n].pressed;
+    i.up = i.up || b(12) || p.axes[1] < -0.4;
+    i.down = i.down || b(13) || p.axes[1] > 0.4;
+    i.left = i.left || b(14) || p.axes[0] < -0.4;
+    i.right = i.right || b(15) || p.axes[0] > 0.4;
+    i.run = i.run || b(1);           // B on Xbox-style pads
+    if (b(0) || b(9)) pressed = true; // A or Start restarts
+  }
+  if (pressed && !padHeld && over) reset();
+  padHeld = pressed;
+  return i;
+}
+
+const clamp = (v, max, r) => Math.max(r, Math.min(max - r, v));
+const near = (a, b) => Math.hypot(a.x - b.x, a.y - b.y) < (a.r + b.r) * 0.75;
+
+function update(dt, i) {
+  const speed = i.run ? RUN : WALK;
+  player.vx = steer(player.vx, (!!i.right - !!i.left) * speed, dt);
+  player.vy = steer(player.vy, (!!i.down - !!i.up) * speed, dt);
+  const nx = player.x + player.vx * dt, ny = player.y + player.vy * dt;
+  player.x = clamp(nx, c.width, player.r);
+  player.y = clamp(ny, c.height, player.r);
+  if (player.x !== nx) player.vx = 0; // hit a wall
+  if (player.y !== ny) player.vy = 0;
+  score += dt * 10;
+  const a = Math.atan2(player.y - enemy.y, player.x - enemy.x);
+  const chase = Math.min(70 + score * 0.3, 170);
+  enemy.x += Math.cos(a) * chase * dt;
+  enemy.y += Math.sin(a) * chase * dt;
+  timer -= dt;
+  if (timer <= 0) {
+    shots.push({x:enemy.x, y:enemy.y, r:10, vx:Math.cos(a) * 220, vy:Math.sin(a) * 220});
+    timer = Math.max(0.6, 1.5 - score / 300);
+  }
+  for (const s of shots) {
+    s.x += s.vx * dt; s.y += s.vy * dt;
+    if (near(s, player)) over = true;
+  }
+  shots = shots.filter(s => s.x > -20 && s.x < c.width + 20 && s.y > -20 && s.y < c.height + 20);
+  if (near(enemy, player)) over = true;
+}
+
+function draw(o, name, color) {
+  const i = img[name];
+  if (i.naturalWidth) {
+    const k = o.r * 2 / Math.max(i.naturalWidth, i.naturalHeight);
+    const w = i.naturalWidth * k, h = i.naturalHeight * k;
+    g.drawImage(i, o.x - w / 2, o.y - h / 2, w, h);
+  } else {
+    g.fillStyle = color;
+    g.fillRect(o.x - o.r, o.y - o.r, o.r * 2, o.r * 2);
+  }
+}
+
+let last = 0;
+function loop(t) {
+  const dt = Math.min((t - last) / 1000, 0.05); last = t;
+  const i = input();
+  if (!over) update(dt, i);
+  g.imageSmoothingEnabled = false;
+  g.clearRect(0, 0, c.width, c.height);
+  if (img.background.naturalWidth) g.drawImage(img.background, 0, 0, c.width, c.height);
+  draw(enemy, 'enemy', '#e33');
+  draw(player, 'player', '#3af');
+  for (const s of shots) draw(s, 'attack', '#fd3');
+  g.fillStyle = '#fff'; g.font = '20px monospace';
+  g.fillText('Score: ' + Math.floor(score), 12, 28);
+  if (over) g.fillText('Caught! Press a key or tap', 160, 200);
+  requestAnimationFrame(loop);
+}
+reset();
+requestAnimationFrame(loop);
+</script>
+</body>
+</html>
