@@ -29,7 +29,7 @@ function steer(v, target, dt) {
   return v < target ? Math.min(v + step, target) : Math.max(v - step, target);
 }
 const img = {};
-for (const n of ['player','enemy','attack','background']) {
+for (const n of ['Red_SOUL_sprite','enemy','attack','background']) {
   img[n] = new Image();
   img[n].src = n + '.png';
 }
