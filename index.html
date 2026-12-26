@@ -12,6 +12,12 @@ button{position:fixed;width:60px;height:60px;border-radius:12px;border:0;backgro
 </head>
 <body>
 <canvas id="c" width="640" height="400"></canvas>
+<pre id="log" style="color:#fc6;padding:8px;white-space:pre-wrap"></pre>
+<script>
+const say = m => document.getElementById('log').textContent += m + '\n';
+addEventListener('error', e => say('ERROR line ' + e.lineno + ': ' + e.message));
+say('version 3');
+</script>
 <button data-k="up" style="left:76px;bottom:140px">▲</button>
 <button data-k="left" style="left:12px;bottom:76px">◀</button>
 <button data-k="right" style="left:140px;bottom:76px">▶</button>
@@ -29,9 +35,11 @@ function steer(v, target, dt) {
   return v < target ? Math.min(v + step, target) : Math.max(v - step, target);
 }
 const img = {};
-for (const n of ['Red_SOUL_sprite','enemy','attack','background']) {
+for (const n of ['player','enemy','attack','background']) {
   img[n] = new Image();
-  img[n].src = n + '.png';
+  img[n].onload = () => say(n + '.png OK ' + img[n].naturalWidth + 'x' + img[n].naturalHeight);
+  img[n].onerror = () => say(n + '.png not loaded');
+  img[n].src = n + '.png?t=' + Date.now(); // always fetch the newest upload
 }
 const keys = {}, touch = {};
 const map = {arrowup:'up',w:'up',arrowdown:'down',s:'down',arrowleft:'left',a:'left',arrowright:'right',d:'right',x:'run'};
