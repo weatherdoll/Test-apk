@@ -16,12 +16,12 @@ button{position:fixed;width:60px;height:60px;border-radius:12px;border:0;backgro
 <script>
 const say = m => document.getElementById('log').textContent += m + '\n';
 addEventListener('error', e => say('ERROR line ' + e.lineno + ': ' + e.message));
-say('version 3');
+say('version 4');
 </script>
-<button data-k="up" style="left:76px;bottom:140px">▲</button>
-<button data-k="left" style="left:12px;bottom:76px">◀</button>
-<button data-k="right" style="left:140px;bottom:76px">▶</button>
-<button data-k="down" style="left:76px;bottom:12px">▼</button>
+<button data-k="up" style="left:112px;bottom:140px">▲</button>
+<button data-k="left" style="left:48px;bottom:76px">◀</button>
+<button data-k="right" style="left:176px;bottom:76px">▶</button>
+<button data-k="down" style="left:112px;bottom:12px">▼</button>
 <button data-k="run" style="right:24px;bottom:60px;width:80px;height:80px;border-radius:50%">RUN</button>
 <script>
 const c = document.getElementById('c'), g = c.getContext('2d');
